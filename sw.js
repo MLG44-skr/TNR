@@ -1,5 +1,5 @@
 // Offline: najpierw sieć, a gdy jej brak — kopia z pamięci podręcznej.
-const CACHE = 'rozped-v3';
+const CACHE = 'rozped-v4';
 const FILES = ['./', 'index.html', 'style.css', 'store.js', 'app.js', 'manifest.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
 self.addEventListener('fetch', e => {

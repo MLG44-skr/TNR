@@ -16,7 +16,12 @@ const MICRO = {
   czas: ['10 minut nicnierobienia bez ekranu', 'Puść ulubiony kawałek i nic więcej nie rób', 'Wyjdź na chwilę na dwór']
 };
 const QUOTES = ['Małe kroki, ale codziennie.', 'Zrobione jest lepsze niż idealne.', 'Nie musi się chcieć, wystarczy zacząć.',
-  'Dzisiejsze 1% to jutrzejsza przewaga.', 'Nie zerwij łańcucha.', 'Zacznij od 5 minut.', 'Postęp, nie perfekcja.'];
+  'Dzisiejsze 1% to jutrzejsza przewaga.', 'Nie zerwij łańcucha.', 'Zacznij od 5 minut.', 'Postęp, nie perfekcja.',
+  'Za rok podziękujesz sobie za dzisiaj.', 'Telefon poczeka. Cel nie zrobi się sam.', 'Gorszy dzień też się liczy, jeśli coś zrobisz.',
+  'Nie porównuj się z innymi, tylko ze sobą z wczoraj.', 'Najtrudniej jest ruszyć z miejsca. Potem leci.', 'Zmęczenie mija, satysfakcja zostaje.',
+  'Jedna rzecz naraz. Teraz ta.', 'Nie czekaj na idealny moment, bo nie przyjdzie.', 'Odpoczynek to nie porażka. Porzucenie już tak.',
+  'Kto odkłada po trochu, ten w końcu ma.', 'Scrollowanie cudzego życia nie zbuduje Twojego.', 'Wczoraj nie poszło? Dziś jest nowa runda.',
+  'Rób tak, żeby jutro było łatwiej.', 'Dyscyplina to robienie, kiedy wena ma wolne.', 'Też dasz radę. Serio.'];
 const MOODS = ['😫', '😕', '😐', '🙂', '🔥'];
 const TABS = [['start', '🏠', 'Start'], ['cele', '🎯', 'Cele'], ['czas', '⏱️', 'Czas'], ['nawyki', '🔁', 'Nawyki'], ['notes', '📓', 'Notes']];
 
@@ -35,6 +40,9 @@ const blank = () => ({ goals: {}, habits: [], moods: {}, wheel: {}, clean: {}, b
 let S = blank(), logs = {}, notes = {}, ready = false;
 let tab = 'start', selDay = daysAgo(0), query = '', filter = '';
 
+// Numer 6-godzinnego okna czasu lokalnego (0:00, 6:00, 12:00, 18:00).
+const slot = () => { const d = new Date(); return Math.floor((d.getTime() - d.getTimezoneOffset() * 60000) / 216e5); };
+let shownSlot = slot();
 const save = () => Store.save('main', S);
 const saveLog = month => Store.save('log-' + month, { items: logs[month] });
 const allLogs = () => Object.values(logs).flat();
@@ -137,10 +145,10 @@ const views = {
     const sum = ds => ds.reduce((s, d) => s + dayMinutes(d), 0);
     const now = sum(week), old = sum(prev);
     const habitsDone = S.habits.filter(h => h.days[today]).length;
-    const quote = QUOTES[new Date().getDate() % QUOTES.length];
+    const quote = QUOTES[slot() % QUOTES.length];
     return `
-    <div class="card"><div class="row"><h3 class="grow">Poziom ${level()}</h3><small>${S.xp} XP</small></div>${bar(levelPct())}
-      <p class="muted" style="margin:10px 0 0">💬 ${quote}</p></div>
+    <div class="card quote">${quote}</div>
+    <div class="card"><div class="row"><h3 class="grow">Poziom ${level()}</h3><small>${S.xp} XP</small></div>${bar(levelPct())}</div>
     ${planCard()}${piggyCard()}
     <div class="card"><h3>Jak dziś?</h3><div class="row">${MOODS.map((m, i) =>
       `<button class="ghost grow chip ${S.moods[today] === i ? 'on' : ''}" data-act="mood" data-v="${i}" aria-label="Nastrój ${i + 1} z 5">${m}</button>`).join('')}</div></div>
@@ -484,7 +492,11 @@ document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#sheet').hidden) close();
   if (e.key === 'Enter' && e.target.matches('[role=button]')) e.target.click();
 });
-document.addEventListener('visibilitychange', () => { if (document.hidden) Store.flushAll(); });
+function refreshSlot() {
+  if (ready && slot() !== shownSlot && $('#sheet').hidden) { shownSlot = slot(); render(); }
+}
+setInterval(refreshSlot, 60000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) Store.flushAll(); else refreshSlot(); });
 
 /* ---------- start ---------- */
 (async () => {

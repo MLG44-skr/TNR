@@ -1,11 +1,11 @@
 const M = Modifier;
-const QUOTES = ["Małe kroki, ale codziennie.", "Zrobione jest lepsze niż idealne.", "Nie musi się chcieć, wystarczy zacząć.",
-  "Dzisiejsze 1% to jutrzejsza przewaga.", "Nie zerwij łańcucha.", "Zacznij od 5 minut.", "Postęp, nie perfekcja.",
-  "Za rok podziękujesz sobie za dzisiaj.", "Telefon poczeka. Cel nie zrobi się sam.", "Gorszy dzień też się liczy, jeśli coś zrobisz.",
-  "Porównuj się tylko ze sobą z wczoraj.", "Najtrudniej ruszyć. Potem leci.", "Zmęczenie mija, satysfakcja zostaje.",
-  "Jedna rzecz naraz. Teraz ta.", "Nie czekaj na idealny moment.", "Odpoczynek to nie porażka. Porzucenie już tak.",
-  "Kto odkłada po trochu, ten w końcu ma.", "Cudze filmiki nie zbudują Twojego życia.", "Wczoraj nie poszło? Dziś nowa runda.",
-  "Rób tak, żeby jutro było łatwiej.", "Dyscyplina działa, gdy wena ma wolne.", "Też dasz radę. Serio."];
+const QUOTES = ["Pasos pequeños, pero cada día.", "Mejor hecho que perfecto.", "No hacen falta ganas, solo empezar.",
+  "El 1% de hoy es tu ventaja de mañana.", "No rompas la cadena.", "Empieza con 5 minutos.", "Progreso, no perfección.",
+  "En un año te darás las gracias.", "El móvil puede esperar. Tu meta, no.", "Un mal día también cuenta si haces algo.",
+  "Compárate solo con tu yo de ayer.", "Lo difícil es arrancar. Luego fluye.", "El cansancio pasa, el orgullo queda.",
+  "Una cosa a la vez. Ahora esta.", "No esperes el momento perfecto.", "Descansar no es fallar. Rendirse, sí.",
+  "Quien ahorra poco a poco, al final tiene.", "Los vídeos ajenos no construyen tu vida.", "¿Ayer no salió? Hoy hay otra ronda.",
+  "Haz que mañana sea más fácil.", "La disciplina sigue sin inspiración.", "Tú también puedes. En serio."];
 const P = ColorProvider;
 const K = { ground: P("#99EBAA", "#042F12"), ink: P("#04270F", "#E7F7E9"), soft: P("#225530", "#AAC4B0"), accent: P("#005725", "#86DF9A"), track: P("#7AC289", "#3D6148"), onAccent: P("#FFFFFF", "#042F12") };
 const HOURS6 = 6 * 3600000;

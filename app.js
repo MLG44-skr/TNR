@@ -31,7 +31,7 @@ const dot = a => `<span class="dot" style="--c:${a.color}"></span>`;
 const options = sel => AREAS.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${a.icon} ${a.name}</option>`).join('');
 const bar = (p, c) => `<div class="bar" style="--c:${c || 'var(--ok)'}"><i style="width:${p}%"></i></div>`;
 
-const blank = () => ({ goals: {}, habits: [], moods: {}, wheel: {}, timer: null, theme: 'auto', xp: 0 });
+const blank = () => ({ goals: {}, habits: [], moods: {}, wheel: {}, clean: {}, badges: {}, timer: null, theme: 'auto', xp: 0 });
 let S = blank(), logs = {}, notes = {}, ready = false;
 let tab = 'start', selDay = daysAgo(0), query = '', filter = '';
 
@@ -61,6 +61,34 @@ function streak(days) {
   return n;
 }
 
+const totalMin = () => allLogs().reduce((s, l) => s + l.m, 0);
+const stones = () => Object.values(S.goals).flatMap(g => g.stones);
+const bestStreak = () => Math.max(0, ...S.habits.map(h => streak(h.days)));
+// [id, ikona, nazwa, warunek, czy spełniony]; raz zdobyta odznaka zostaje w S.badges.
+const BADGES = [
+  ['cel', '🎯', 'Mam plan', 'Wyznacz pierwszy cel', () => Object.keys(S.goals).length >= 1],
+  ['komplet', '🧭', 'Wszechstronny', 'Cel w każdym z 6 obszarów', () => Object.keys(S.goals).length >= AREAS.length],
+  ['kamien', '🪨', 'Pierwszy kamień', 'Dokończ kamień milowy', () => stones().some(m => m.p === 100)],
+  ['kamien5', '🏔️', 'Zdobywca', 'Dokończ 5 kamieni milowych', () => stones().filter(m => m.p === 100).length >= 5],
+  ['godzina', '⏱️', 'Rozgrzewka', 'Zapisz łącznie 1 h', () => totalMin() >= 60],
+  ['godz50', '🚀', 'Maszyna', 'Zapisz łącznie 50 h', () => totalMin() >= 3000],
+  ['seria3', '✨', 'Iskra', 'Seria nawyku 3 dni', () => bestStreak() >= 3],
+  ['seria7', '🔥', 'Tydzień w ogniu', 'Seria nawyku 7 dni', () => bestStreak() >= 7],
+  ['seria30', '💎', 'Diament', 'Seria nawyku 30 dni', () => bestStreak() >= 30],
+  ['notes5', '✍️', 'Kronikarz', 'Napisz 5 notatek', () => Object.keys(notes).length >= 5],
+  ['misja5', '🎲', 'Mimo lenia', 'Zrób 5 mikro-misji', () => allLogs().filter(l => l.t === 'mikro-misja').length >= 5],
+  ['tt1', '📵', 'Detoks', '1 dzień bez TikToka', () => streak(S.clean) >= 1],
+  ['tt7', '🧠', 'Odzyskany mózg', '7 dni z rzędu bez TikToka', () => streak(S.clean) >= 7],
+  ['lvl5', '👑', 'Weteran', 'Wbij 5. poziom', () => level() >= 5]
+];
+function checkBadges() {
+  const fresh = BADGES.filter(([id, , , , ok]) => !S.badges[id] && ok());
+  if (!fresh.length) return;
+  fresh.forEach(([id]) => { S.badges[id] = daysAgo(0); });
+  save();
+  toast(fresh.length === 1 ? `🏅 Odznaka: ${fresh[0][1]} ${fresh[0][2]}` : `🏅 Nowe odznaki: ${fresh.map(b => b[1]).join(' ')}`);
+}
+
 let toastT;
 function toast(msg) {
   const el = $('#toast');
@@ -84,6 +112,11 @@ const views = {
       <p class="muted" style="margin:10px 0 0">💬 ${quote}</p></div>
     <div class="card"><h3>Jak dziś?</h3><div class="row">${MOODS.map((m, i) =>
       `<button class="ghost grow chip ${S.moods[today] === i ? 'on' : ''}" data-act="mood" data-v="${i}" aria-label="Nastrój ${i + 1} z 5">${m}</button>`).join('')}</div></div>
+    <div class="card"><h3>📵 Dzień bez TikToka</h3><div class="row"><span class="grow">Seria: ${streak(S.clean)} ${streak(S.clean) === 1 ? 'dzień' : 'dni'}</span>
+      <button class="chip ghost ${S.clean[today] ? 'on' : ''}" data-act="clean" aria-pressed="${!!S.clean[today]}">${S.clean[today] ? '✔ Dziś zaliczone' : 'Dziś nie odpalam'}</button></div>
+      <small>To Twoje słowo honoru, apka niczego nie blokuje.</small></div>
+    <div class="card"><h3>🏅 Odznaki ${BADGES.filter(b => S.badges[b[0]]).length}/${BADGES.length}</h3><div class="badges">${BADGES.map(([id, icon, name, how]) =>
+      `<button class="ghost ${S.badges[id] ? '' : 'locked'}" data-act="badge" data-v="${id}" aria-label="${name}: ${how}${S.badges[id] ? ', zdobyta' : ''}">${icon}</button>`).join('')}</div></div>
     <div class="grid">
       <div class="card"><small>Czas w 7 dni</small><h2 style="margin:0">${hours(now)}</h2><small>${now >= old ? '📈' : '📉'} poprzednio ${hours(old)}</small></div>
       <div class="card"><small>Nawyki dziś</small><h2 style="margin:0">${habitsDone}/${S.habits.length}</h2><small>Nastroje: ${week.slice().reverse().map(d => MOODS[S.moods[d]] || '·').join('')}</small></div>
@@ -175,6 +208,7 @@ function noteList() {
 
 function render() {
   if (!ready) return;
+  checkBadges();
   $('#view').innerHTML = views[tab]();
   $('#nav').innerHTML = TABS.map(([id, i, n]) => `<button data-act="tab" data-v="${id}" class="${tab === id ? 'on' : ''}"><b>${i}</b>${n}</button>`).join('');
 }
@@ -347,6 +381,12 @@ const actions = {
     if (h.days[d]) { delete h.days[d]; gain(-5); } else { h.days[d] = 1; gain(5); }
   },
   filter: el => { filter = el.dataset.v; },
+  clean: () => { const t = daysAgo(0); if (S.clean[t]) { delete S.clean[t]; gain(-5); } else { S.clean[t] = 1; gain(5); } },
+  badge: el => {
+    const [id, icon, name, how] = BADGES.find(b => b[0] === el.dataset.v);
+    toast(`${icon} ${name}: ${how}${S.badges[id] ? ' ✔' : ' 🔒'}`);
+    return false;
+  },
   export: () => { exportData(); return false; },
   pickImport: () => { $('#file').click(); return false; }
 };

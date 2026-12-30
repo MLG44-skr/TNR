@@ -43,6 +43,7 @@ nav button b{display:block;font-size:20px}nav button.on{color:var(--ink)}
 .panel{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
 .panel textarea{min-height:90px}textarea.big{min-height:38vh}
 #toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--inv);padding:10px 16px;border-radius:12px;z-index:9;width:max-content;max-width:90vw}
-.badges{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.badges{display:grid;grid-template-columns:repeat(8,1fr);gap:4px}
 .badges button{padding:0;aspect-ratio:1;font-size:20px;min-width:0}
 .badges .locked{filter:grayscale(1);opacity:.3}
+.task{margin-bottom:6px}.task label{margin:0;font-weight:500;min-width:0;overflow-wrap:anywhere}.task .icon{width:36px;height:36px}

@@ -31,7 +31,7 @@ const dot = a => `<span class="dot" style="--c:${a.color}"></span>`;
 const options = sel => AREAS.map(a => `<option value="${a.id}" ${a.id === sel ? 'selected' : ''}>${a.icon} ${a.name}</option>`).join('');
 const bar = (p, c) => `<div class="bar" style="--c:${c || 'var(--ok)'}"><i style="width:${p}%"></i></div>`;
 
-const blank = () => ({ goals: {}, habits: [], moods: {}, wheel: {}, clean: {}, badges: {}, timer: null, theme: 'auto', xp: 0 });
+const blank = () => ({ goals: {}, habits: [], moods: {}, wheel: {}, clean: {}, badges: {}, plan: {}, piggy: null, timer: null, theme: 'auto', xp: 0 });
 let S = blank(), logs = {}, notes = {}, ready = false;
 let tab = 'start', selDay = daysAgo(0), query = '', filter = '';
 
@@ -61,6 +61,35 @@ function streak(days) {
   return n;
 }
 
+const zl = v => v.toLocaleString('pl-PL', { maximumFractionDigits: 2 }) + ' zł';
+const saved = () => Math.round((S.piggy?.moves || []).reduce((s, m) => s + m.v, 0) * 100) / 100;
+function forecast() {
+  const left = S.piggy.target - saved();
+  if (left <= 0) return '🎉 Cel uzbierany!';
+  const first = S.piggy.moves.map(m => m.d).sort()[0];
+  const days = first ? Math.round((new Date(daysAgo(0)) - new Date(first)) / 864e5) : 0;
+  // Prognoza ma sens dopiero po tygodniu odkładania.
+  if (days < 7 || saved() <= 0) return `Brakuje ${zl(left)}. Prognoza pojawi się po tygodniu odkładania.`;
+  const need = Math.ceil(left / (saved() / (days + 1)));
+  if (need > 3650) return `Brakuje ${zl(left)}. W tym tempie to ponad 10 lat 😅`;
+  const when = new Date(Date.now() + need * 864e5).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `Brakuje ${zl(left)}. W tym tempie dobijesz około ${when}.`;
+}
+function planCard() {
+  const list = S.plan[daysAgo(0)] || [];
+  return `<div class="card"><h3>📝 Plan na dziś ${list.filter(t => t.done).length}/${list.length}</h3>
+    ${list.map(t => `<div class="row task"><label class="check grow"><input type="checkbox" data-act="planTick" data-id="${t.id}" ${t.done ? 'checked' : ''}>
+      <span class="${t.done ? 'done' : ''}">${esc(t.text)}</span></label><button class="icon" data-act="planDel" data-id="${t.id}" aria-label="Usuń zadanie">✕</button></div>`).join('')}
+    ${list.length < 3 ? `<button class="wide ghost" data-act="planAdd">+ Dodaj (max 3)</button>` : ''}</div>`;
+}
+function piggyCard() {
+  const p = S.piggy;
+  if (!p) return `<div class="card"><h3>🐷 Skarbonka</h3><button class="wide ghost" data-act="piggy">Ustaw, na co zbierasz</button></div>`;
+  const pct = Math.max(0, Math.min(100, saved() / p.target * 100));
+  return `<div class="card"><div class="row"><h3 class="grow">🐷 ${esc(p.name)}</h3><button class="icon" data-act="piggy" aria-label="Edytuj skarbonkę">✏️</button></div>
+    <p class="row"><b class="grow">${zl(saved())}</b><small>z ${zl(p.target)} · ${Math.floor(pct)}%</small></p>${bar(pct, area('finanse').color)}
+    <p><small>${forecast()}</small></p><button class="wide" data-act="money">+ Wpłata / wypłata</button></div>`;
+}
 const totalMin = () => allLogs().reduce((s, l) => s + l.m, 0);
 const stones = () => Object.values(S.goals).flatMap(g => g.stones);
 const bestStreak = () => Math.max(0, ...S.habits.map(h => streak(h.days)));
@@ -79,6 +108,8 @@ const BADGES = [
   ['misja5', '🎲', 'Mimo lenia', 'Zrób 5 mikro-misji', () => allLogs().filter(l => l.t === 'mikro-misja').length >= 5],
   ['tt1', '📵', 'Detoks', '1 dzień bez TikToka', () => streak(S.clean) >= 1],
   ['tt7', '🧠', 'Odzyskany mózg', '7 dni z rzędu bez TikToka', () => streak(S.clean) >= 7],
+  ['plan', '✅', 'Dowiezione', 'Zrób 3/3 z planu na dziś', () => Object.values(S.plan).some(l => l.filter(t => t.done).length >= 3)],
+  ['kasa', '🐷', 'Ciułacz', 'Uzbieraj cały cel w skarbonce', () => !!S.piggy && saved() >= S.piggy.target],
   ['lvl5', '👑', 'Weteran', 'Wbij 5. poziom', () => level() >= 5]
 ];
 function checkBadges() {
@@ -110,6 +141,7 @@ const views = {
     return `
     <div class="card"><div class="row"><h3 class="grow">Poziom ${level()}</h3><small>${S.xp} XP</small></div>${bar(levelPct())}
       <p class="muted" style="margin:10px 0 0">💬 ${quote}</p></div>
+    ${planCard()}${piggyCard()}
     <div class="card"><h3>Jak dziś?</h3><div class="row">${MOODS.map((m, i) =>
       `<button class="ghost grow chip ${S.moods[today] === i ? 'on' : ''}" data-act="mood" data-v="${i}" aria-label="Nastrój ${i + 1} z 5">${m}</button>`).join('')}</div></div>
     <div class="card"><h3>📵 Dzień bez TikToka</h3><div class="row"><span class="grow">Seria: ${streak(S.clean)} ${streak(S.clean) === 1 ? 'dzień' : 'dni'}</span>
@@ -300,6 +332,25 @@ const forms = {
     sheet('🎲 Mikro-misja', `<div class="card" style="--c:${a.color}"><div class="banner">${a.icon}</div><h3 style="margin-top:10px">${task}</h3><small>${a.name} ostatnio leży odłogiem.</small></div>
       <p class="row"><button type="button" class="ghost grow" data-act="dice">Losuj inne</button><button type="button" class="primary grow" data-act="micro" data-a="${a.id}">Zrobione ✔</button></p>`);
   },
+  plan() {
+    sheet('📝 Zadanie na dziś', `<label for="f">Co dziś ogarniasz?</label><input id="f" name="text" maxlength="80" required>`,
+      d => { const list = (S.plan[daysAgo(0)] ||= []); if (d.text.trim() && list.length < 3) { list.push({ id: uid(), text: d.text.trim(), done: false }); save(); } });
+  },
+  piggy() {
+    const p = S.piggy;
+    sheet('🐷 Skarbonka', `<label for="n">Na co zbierasz?</label><input id="n" name="name" maxlength="40" required value="${esc(p?.name)}">
+      <label for="v">Kwota docelowa (zł)</label><input id="v" name="target" type="number" min="1" max="100000000" step="0.01" inputmode="decimal" required value="${p?.target || ''}">`,
+      d => { S.piggy = { name: d.name.trim(), target: +d.target, moves: p?.moves || [] }; save(); },
+      p && (() => { S.piggy = null; save(); }));
+  },
+  money() {
+    const last = S.piggy.moves.slice(-5).reverse();
+    sheet('Wpłata / wypłata', `<label for="k">Rodzaj</label><select id="k" name="kind"><option value="1">Wpłata</option><option value="-1">Wypłata</option></select>
+      <label for="v">Kwota (zł)</label><input id="v" name="v" type="number" min="0.01" max="100000000" step="0.01" inputmode="decimal" required>
+      ${last.length ? '<label>Ostatnie ruchy</label>' : ''}${last.map(m => `<div class="row"><span class="grow">${m.v > 0 ? '+' : ''}${zl(m.v)} <small>${m.d}</small></span>
+        <button type="button" class="ghost chip" data-act="moneyDel" data-id="${m.id}">Usuń</button></div>`).join('')}`,
+      d => { S.piggy.moves.push({ id: uid(), d: daysAgo(0), v: +d.kind * +d.v }); save(); });
+  },
   settings() {
     sheet('Ustawienia', `<label for="th">Motyw</label><select id="th" name="theme">
       ${[['auto', 'Jak w telefonie'], ['light', 'Jasny'], ['dark', 'Ciemny']].map(([v, n]) => `<option value="${v}" ${S.theme === v ? 'selected' : ''}>${n}</option>`).join('')}</select>
@@ -381,6 +432,24 @@ const actions = {
     if (h.days[d]) { delete h.days[d]; gain(-5); } else { h.days[d] = 1; gain(5); }
   },
   filter: el => { filter = el.dataset.v; },
+  planAdd: () => forms.plan(),
+  planTick: el => {
+    const t = (S.plan[daysAgo(0)] || []).find(x => x.id === el.dataset.id);
+    if (t) { t.done = el.checked; gain(t.done ? 5 : -5); }
+  },
+  planDel: el => {
+    const day = daysAgo(0), t = (S.plan[day] || []).find(x => x.id === el.dataset.id);
+    if (!t) return;
+    S.plan[day] = S.plan[day].filter(x => x !== t);
+    if (t.done) gain(-5); else save();
+  },
+  piggy: () => forms.piggy(),
+  money: () => forms.money(),
+  moneyDel: el => {
+    if (armed !== el) { armed = el; el.textContent = 'Na pewno?'; return false; }
+    S.piggy.moves = S.piggy.moves.filter(m => m.id !== el.dataset.id);
+    save(); forms.money();
+  },
   clean: () => { const t = daysAgo(0); if (S.clean[t]) { delete S.clean[t]; gain(-5); } else { S.clean[t] = 1; gain(5); } },
   badge: el => {
     const [id, icon, name, how] = BADGES.find(b => b[0] === el.dataset.v);
